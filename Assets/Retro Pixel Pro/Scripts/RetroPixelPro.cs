@@ -48,6 +48,38 @@ namespace AlpacaSound.RetroPixelPro
         /// </summary>
         public Colormap colormap;
 
+        // ---- MadRollers: efecto CRT (monitor de tubo) ----
+        // Apagado por defecto: lo prende GameCamera para la cámara del juego (Data.useCRT).
+        [Header("CRT (MadRollers)")]
+        public bool crt = false;
+        [Tooltip("Abombado de la pantalla. 0 = plana")]
+        [Range(0f, 0.3f)] public float crtCurvature = 0.06f;
+        [Tooltip("Intensidad de las líneas horizontales")]
+        [Range(0f, 1f)] public float crtScanlines = 0.35f;
+        [Tooltip("Cantidad aproximada de líneas en pantalla (240 = TV de los 80s/90s)")]
+        [Range(120f, 480f)] public float crtScanlineCount = 240f;
+        [Tooltip("Intensidad de la grilla de fósforo RGB")]
+        [Range(0f, 1f)] public float crtMask = 0.15f;
+        [Tooltip("Oscurecimiento de los bordes")]
+        [Range(0f, 1f)] public float crtVignette = 0.35f;
+        [Tooltip("Desfase de color en los bordes, en píxeles. 0 = sin desfase")]
+        [Range(0f, 4f)] public float crtAberration = 0.8f;
+        [Tooltip("Compensa el brillo que se pierde con scanlines y máscara")]
+        [Range(1f, 2f)] public float crtBrightness = 1.2f;
+
+        const int PASS_PALETTE = 0;
+        const int PASS_CRT = 1;
+        const int PASS_PALETTE_CRT = 2;
+
+        static readonly int ID_CRTOutputSize = Shader.PropertyToID("_CRTOutputSize");
+        static readonly int ID_CRTCurvature = Shader.PropertyToID("_CRTCurvature");
+        static readonly int ID_CRTScanlines = Shader.PropertyToID("_CRTScanlines");
+        static readonly int ID_CRTScanlineCount = Shader.PropertyToID("_CRTScanlineCount");
+        static readonly int ID_CRTMask = Shader.PropertyToID("_CRTMask");
+        static readonly int ID_CRTVignette = Shader.PropertyToID("_CRTVignette");
+        static readonly int ID_CRTAberration = Shader.PropertyToID("_CRTAberration");
+        static readonly int ID_CRTBrightness = Shader.PropertyToID("_CRTBrightness");
+
         Texture3D colormapTexture;
 
         Texture2D colormapPalette;
@@ -163,6 +195,27 @@ namespace AlpacaSound.RetroPixelPro
 
             ApplyMaterialVariables();
 
+            // MadRollers: si la resolución pixelada es igual a la de la imagen (pixelSize 1, el caso
+            // normal durante el juego), la textura intermedia y la segunda copia no cambian nada:
+            // se aplica la paleta directo al destino y nos ahorramos una pasada de pantalla completa.
+            // Importante: siempre pasar el número de pasada. Blit sin pasada dibuja TODAS las del shader.
+            if (crt)
+                ApplyCRTVariables(src.width, src.height);
+
+            if (resolution.x == src.width && resolution.y == src.height)
+            {
+                if (colormap == null)
+                {
+                    if (crt) Graphics.Blit(src, dest, material, PASS_CRT);
+                    else Graphics.Blit(src, dest);
+                }
+                else
+                {
+                    Graphics.Blit(src, dest, material, crt ? PASS_PALETTE_CRT : PASS_PALETTE);
+                }
+                return;
+            }
+
             RenderTexture scaled = RenderTexture.GetTemporary(resolution.x, resolution.y);
             scaled.filterMode = FilterMode.Point;
 
@@ -172,11 +225,32 @@ namespace AlpacaSound.RetroPixelPro
             }
             else
             {
-                Graphics.Blit(src, scaled, material);
+                Graphics.Blit(src, scaled, material, PASS_PALETTE);
             }
 
-            Graphics.Blit(scaled, dest);
+            // El CRT va en la copia final a resolución de pantalla (scanlines y máscara en píxeles reales).
+            if (crt)
+                Graphics.Blit(scaled, dest, material, PASS_CRT);
+            else
+                Graphics.Blit(scaled, dest);
             RenderTexture.ReleaseTemporary(scaled);
+        }
+
+        void ApplyCRTVariables(int width, int height)
+        {
+            Material m = material;
+            m.SetVector(ID_CRTOutputSize, new Vector4(width, height, 1f / width, 1f / height));
+            m.SetFloat(ID_CRTCurvature, crtCurvature);
+            m.SetFloat(ID_CRTScanlines, crtScanlines);
+
+            // Alinear las scanlines a píxeles reales (período entero) para evitar moiré.
+            float period = Mathf.Max(2f, Mathf.Round(height / Mathf.Max(1f, crtScanlineCount)));
+            m.SetFloat(ID_CRTScanlineCount, height / period);
+
+            m.SetFloat(ID_CRTMask, crtMask);
+            m.SetFloat(ID_CRTVignette, crtVignette);
+            m.SetFloat(ID_CRTAberration, crtAberration);
+            m.SetFloat(ID_CRTBrightness, crtBrightness);
         }
 
 

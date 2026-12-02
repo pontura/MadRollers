@@ -71,6 +71,7 @@ public class GameCamera : MonoBehaviour
             Component rpp = Data.Instance.videogamesData.GetActualVideogameData().retroPixelPro;
             retroPixelPro = CopyComponent(rpp, cam.gameObject) as RetroPixelPro;
             retroPixelPro.pixelSize = initialPixelSize;
+            retroPixelPro.crt = Data.Instance.useCRT;
             SetPixels(30);
             
             //if (isAndroid)

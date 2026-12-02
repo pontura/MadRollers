@@ -59,6 +59,9 @@ public class Data : MonoBehaviour {
     public bool singlePlayer;
     public bool isAndroid;
     public bool useRetroPixelPro = false;
+    // Efecto de monitor CRT (scanlines, curvatura, etc.) sobre el Retro Pixel Pro de la cámara del juego.
+    // Los parámetros se ajustan en los prefabs RetroPixel_Boyland / _Gallax / _Inferno.
+    public bool useCRT = true;
     public bool useOptimizedSettings = true;
 
     public RewardedAdsManager ads;
