@@ -61,10 +61,12 @@ public class CharacterBehavior : MonoBehaviour {
 	//en la carrera muktiplayer:
 	//public int position;
 	Rigidbody rb;
+	int floorLayerMask;
 
 	// Use this for initialization
 	void Awake () {
 		rb = GetComponent<Rigidbody> ();
+		floorLayerMask = 1 << LayerMask.NameToLayer ("Floor");
 	}
 
 	public void OnAvatarJump()
@@ -262,13 +264,13 @@ public class CharacterBehavior : MonoBehaviour {
 			if (startJumping + 0.2f < Time.time) {
 				Vector3 pos = transform.position;
 				pos.y += 1;
-                grounded = Physics.Linecast (pos, groundCheck.position, 1 << LayerMask.NameToLayer ("Floor"));
+                grounded = Physics.Linecast (pos, groundCheck.position, floorLayerMask);
 				if (grounded)
 					OnFloor ();
 			}
 		} else {
 			RaycastHit coverHit;
-			if (Physics.Linecast (transform.position, groundCheck.position, out coverHit, 1 << LayerMask.NameToLayer("Floor")))
+			if (Physics.Linecast (transform.position, groundCheck.position, out coverHit, floorLayerMask))
             {
 				if (sliderEffect.speed != 0) {
 					SliderFloor sliderFloor = coverHit.transform.gameObject.GetComponent<SliderFloor>();
@@ -278,7 +280,7 @@ public class CharacterBehavior : MonoBehaviour {
                     }
 				}
                 float lastRotX = 0;
-				if (coverHit.transform.tag == "floor") {
+				if (coverHit.transform.CompareTag("floor")) {
 					rotationZ = coverHit.transform.up.x * -30;
 					rotationX = coverHit.transform.eulerAngles.x;
                     if(rotationX != lastRotX)

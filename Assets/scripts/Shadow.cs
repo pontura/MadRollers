@@ -14,18 +14,19 @@ public class Shadow : SceneObject {
     {
         this.target = target;        
     }
-	void Update()
-	{
-		return;
-        if (target && target.isActive)
-        {
-            Vector3 pos = target.transform.position;
-            pos.y = ofssetY;
-            transform.position = pos;
-        }
-        else
-        {
-            Pool();
-        }
-    }
+	// El Update estaba desactivado con un "return;" al principio, pero Unity lo llamaba igual en cada frame.
+	// Si se vuelve a usar, restaurar:
+	//void Update()
+	//{
+	//    if (target && target.isActive)
+	//    {
+	//        Vector3 pos = target.transform.position;
+	//        pos.y = ofssetY;
+	//        transform.position = pos;
+	//    }
+	//    else
+	//    {
+	//        Pool();
+	//    }
+	//}
 }

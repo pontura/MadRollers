@@ -98,6 +98,13 @@ public class Data : MonoBehaviour {
     }
 	void Awake () {
 
+#if !UNITY_EDITOR
+        // Capturar el stack trace de cada Debug.Log/print es caro en el dispositivo.
+        // Los errores y excepciones lo siguen teniendo.
+        Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+        Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
+#endif
+
         if (RESET)
 			PlayerPrefs.DeleteAll ();
 #if UNITY_ANDROID || UNITY_IOS

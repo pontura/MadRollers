@@ -7,37 +7,43 @@ public class PixelsPool : MonoBehaviour {
 	Transform poolContainer;
 	//Transform sceneContainer;
 	List<PixelPart> all;
+	// Pixels libres: evita recorrer los 200 cada vez que se pide uno.
+	Stack<PixelPart> free;
 	[SerializeField] PixelPart pixelPart;
 
 	public void Init (Transform poolContainer, Transform sceneContainer) {
         all = new List<PixelPart>();
+        free = new Stack<PixelPart>();
         this.poolContainer = poolContainer;
 		for (int a = 0; a < 200; a++) {
 			PixelPart pp = Instantiate (pixelPart);
 			pp.gameObject.SetActive (false);
 			all.Add (pp);
-			pp.transform.SetParent (poolContainer); 
+			free.Push (pp);
+			pp.transform.SetParent (poolContainer);
 			pp.Rb.isKinematic = false;
         }
 	}
 	PixelPart GetPart()
 	{
-		if (all.Count == 0)
-			return null;
-		foreach (PixelPart pp in all)
+		while (free.Count > 0)
 		{
-			if(!pp.gameObject.activeSelf)
+			PixelPart pp = free.Pop();
+			if (pp != null && !pp.gameObject.activeSelf)
 			{
-                pp.gameObject.SetActive(true);
-                return pp;
-
-            }
+				pp.gameObject.SetActive(true);
+				return pp;
+			}
 		}
 		return null;
 	}
 	public void Pool(PixelPart pp)
 	{
+		// Solo se agrega a la pila si estaba en uso, para no duplicarlo.
+		if (!pp.gameObject.activeSelf)
+			return;
         pp.gameObject.SetActive (false);
+		free.Push (pp);
 	}
 	public void AddPixelsByBreaking(Vector3 position, Color[] colors, Vector3[] pos, float[] scale)
 	{

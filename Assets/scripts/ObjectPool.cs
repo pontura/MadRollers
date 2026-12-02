@@ -25,7 +25,8 @@ public class ObjectPool : MonoBehaviour
 
     public static ObjectPool instance;
 
-    private Dictionary<string, List<SceneObject>> pool = new Dictionary<string, List<SceneObject>>();
+    // Queue: mismo orden que antes (sale el más viejo) pero sin mover toda la lista en cada Get.
+    private Dictionary<string, Queue<SceneObject>> pool = new Dictionary<string, Queue<SceneObject>>();
 
     public PixelsPool pixelsPool;
     public BossesPool bossesPool;
@@ -48,7 +49,7 @@ public class ObjectPool : MonoBehaviour
         DontDestroyOnLoad(containerObject);
        // DontDestroyOnLoad(Scene);
 
-        pool = new Dictionary<string, List<SceneObject>>();
+        pool = new Dictionary<string, Queue<SceneObject>>();
 
         foreach (ObjectPoolEntry poe in Entries)
         {
@@ -56,10 +57,10 @@ public class ObjectPool : MonoBehaviour
             {
                 if (pool.ContainsKey(poe.Prefab.name) == false)
                 {
-                    pool.Add(poe.Prefab.name, new List<SceneObject>());
+                    pool.Add(poe.Prefab.name, new Queue<SceneObject>());
                 }
                 SceneObject so = CreateSceneObject(poe.Prefab);
-                pool[so.name].Add(so);
+                pool[so.name].Enqueue(so);
             }
         }
     }
@@ -75,14 +76,11 @@ public class ObjectPool : MonoBehaviour
 
     public SceneObject GetObjectForType(string instanceName, bool onlyPooled)
     {
-        if (pool.ContainsKey(instanceName))
+        if (pool.TryGetValue(instanceName, out Queue<SceneObject> queue))
         {
-            
-            if (pool[instanceName].Count > 0)
+            if (queue.Count > 0)
             {
-                SceneObject instance = pool[instanceName][0];
-                pool[instanceName].Remove(instance);
-                return instance;
+                return queue.Dequeue();
             }
             else
             {
@@ -113,11 +111,11 @@ public class ObjectPool : MonoBehaviour
             Destroy(obj.gameObject);
             return;
         }
-        else if (pool.ContainsKey(obj.name))
+        else if (pool.TryGetValue(obj.name, out Queue<SceneObject> queue))
         {
             obj.transform.SetParent(containerObject.transform);
             obj.gameObject.SetActive(false);
-            pool[obj.name].Add(obj);
+            queue.Enqueue(obj);
         }
         else
             Destroy(obj.gameObject);

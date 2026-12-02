@@ -77,7 +77,6 @@ public class Breakable : MonoBehaviour {
             // si no es un enemigo agrega una explosion que rompe los objetos cercanos:
             if (gameObject.layer != 17)
             {
-                MeshRenderer firstMeshRenderer = GetComponentInChildren<MeshRenderer>();
                 Color color = Color.black;
                 Events.AddWallExplotion(transform.position, color);
             }
@@ -191,9 +190,11 @@ public class Breakable : MonoBehaviour {
              //   print($"<color=#20E7B0>Borra collieder</color>");
                 bc.enabled = false;
             }
-            if (mr.material.HasProperty("_Color"))
+            // sharedMaterial: solo leemos el color, no hace falta crear una copia del material
+            Material sharedMat = mr.sharedMaterial;
+            if (sharedMat != null && sharedMat.HasProperty("_Color"))
             {
-                colors[id] = mr.material.color;
+                colors[id] = sharedMat.color;
             }
             Transform t = mr.transform;
             pos[id] = t.position;

@@ -7,17 +7,21 @@ public class SliderFloor : MonoBehaviour {
     public float scrollSpeed = 0.5F;
     public Renderer rend;
     private float scroll;
+    private Material mat;
+    static readonly int MainTexID = Shader.PropertyToID("_MainTex");
     void Start()
     {
         scroll = scrollSpeed;
         if (transform.parent.transform.localEulerAngles.y > 90) scroll *= -1;
+        if (rend != null)
+            mat = rend.material;
     }
     void Update()
     {
-		if (rend == null)
+		if (mat == null)
 			return;
         float offset = Time.time * scrollSpeed * 3;
-        rend.material.SetTextureOffset("_MainTex", new Vector2(0, offset));
+        mat.SetTextureOffset(MainTexID, new Vector2(0, offset));
     }
     void OnTriggerEnter(Collider other)
     {

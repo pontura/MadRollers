@@ -183,7 +183,6 @@ public class CharactersManager : MonoBehaviour {
     }
     public CharacterBehavior AddNewCharacter(int id, bool isAutomata)
     {
-        print("characters.Count " + characters.Count + "  gameCamera.state  " + Game.Instance.gameCamera.state + " isAutomata " + isAutomata  + " canStartPlayers " + canStartPlayers);
         if (!canStartPlayers)
             return null;
         if (characters.Count == 0 && Game.Instance.gameCamera.state != GameCamera.states.WAITING_TO_TRAVEL)
@@ -275,8 +274,6 @@ public class CharactersManager : MonoBehaviour {
         if (Game.Instance.state == Game.states.GAME_OVER)
             return;
 
-        print("DIE: " + characters.Count);
-
         if (characterBehavior.player.id == 0) 
             mainCharacter = null;
 
@@ -295,7 +292,6 @@ public class CharactersManager : MonoBehaviour {
                // if (cb.GetComponent<Automata>() == null)
                     stillPlayingRealCharacters = true;
             }
-            print("DIE: stillPlayingRealCharacters " + stillPlayingRealCharacters);
             if (!stillPlayingRealCharacters)
             {                   
                 StartCoroutine(GameOver(characterBehavior));

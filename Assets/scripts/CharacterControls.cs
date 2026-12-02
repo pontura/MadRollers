@@ -198,12 +198,10 @@ public class CharacterControls : MonoBehaviour {
 
         if (new_x >0.99f && diff > dash_h_value)
         {
-            print("last_x " + last_x + " new_x: " + new_x + " diff: " + diff);
             characterBehavior.characterMovement.DH(-1);
         }
         else if (new_x < -0.99f && diff > dash_h_value)
         {
-            print("last_x " + last_x + " new_x: " + new_x + " diff: " + diff);
             characterBehavior.characterMovement.DH(1);
         }
 #endif
