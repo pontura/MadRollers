@@ -98,6 +98,8 @@ public class SummaryMobile : MonoBehaviour
             missionID = Data.Instance.missions.MissionActiveID - 1;
             SetStars();
             titleField.text = TextsManager.Instance.GetText("DISKETTE") + " " + (missionID + 1);
+            if (missionID > 0)
+                Events.ReviewAlert();
         }
 
         score = Data.Instance.multiplayerData.GetTotalScore();
