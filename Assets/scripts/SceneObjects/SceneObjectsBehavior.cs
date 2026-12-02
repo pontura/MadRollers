@@ -66,31 +66,128 @@ public class SceneObjectsBehavior : MonoBehaviour
     public Game game;
     private ObjectPool Pool;
 
+    // ---- Spawn repartido en varios frames ----
+    // Antes cada área (hasta ~400 objetos) se creaba entera en un solo frame y producía tirones.
+    // Ahora las áreas se encolan y se procesan en orden, con un presupuesto de tiempo por frame.
+    // Si un área pendiente queda cerca del jugador se crea entera en el acto, así nunca falta piso.
+    class SpawnJob
+    {
+        public AreaData areaData;
+        public float z_length;
+        public float areaStartZ;
+        public int index;
+    }
+    readonly Queue<SpawnJob> pendingJobs = new Queue<SpawnJob>();
+    readonly System.Diagnostics.Stopwatch spawnStopwatch = new System.Diagnostics.Stopwatch();
+
+    [Tooltip("Milisegundos por frame para crear objetos de áreas pendientes")]
+    [SerializeField] float spawnBudgetMs = 2.5f;
+    [Tooltip("Si el inicio de un área pendiente está a menos de esta distancia del jugador, se crea entera ya")]
+    [SerializeField] float forceSpawnDistance = 100f;
+
     private void Awake()
     {
         areaSceneObjectManager = GetComponent<AreaSceneObjectManager>();
         manager = GetComponent<SceneObjectsManager>();
         Pool = Data.Instance.sceneObjectsPool;
+        Events.OnResetLevel += OnResetLevel;
+    }
+    private void OnDestroy()
+    {
+        Events.OnResetLevel -= OnResetLevel;
+    }
+    void OnResetLevel()
+    {
+        // Se va a cargar otra escena: lo que no se creó no se crea (si no, quedarían objetos fuera del pool).
+        pendingJobs.Clear();
     }
     public void AddSceneObjects(AreaData areaData, float z_length)
     {
-        id = 0;
-        AddSingleSO(areaData, z_length);
-       // StartCoroutine(AddSingleSO(areaData, z_length));
+        if (areaData == null || areaData.data == null)
+            return;
+        SpawnJob job = new SpawnJob();
+        job.areaData = areaData;
+        job.z_length = z_length;
+        // z_length es el centro del área; uso el largo entero como margen extra.
+        job.areaStartZ = z_length - areaData.z_length;
+        job.index = 0;
+        pendingJobs.Enqueue(job);
+
+        // Si es urgente (p.ej. el área inicial) se crea ya, igual que antes.
+        FlushUrgentJobs();
     }
-    int id;
-    //IEnumerator AddSingleSO(AreaData areaData, float z_length)
-    void AddSingleSO(AreaData areaData, float z_length)
+    float GetPlayerDistance(out bool known)
     {
-        foreach (AreaSceneObjectData go in areaData.data)
+        Game g = Game.Instance;
+        if (g != null && g.level != null && g.level.charactersManager != null)
         {
-            //if (id % 2 == 0)
-            // yield return new WaitForEndOfFrame();
-            // id++;
+            known = true;
+            return g.level.charactersManager.getDistance();
+        }
+        known = false;
+        return 0;
+    }
+    bool processing; // evita reentrar si algún evento disparado al crear un objeto agrega otra área
+    void FlushUrgentJobs()
+    {
+        if (processing)
+            return;
+        processing = true;
+        try { FlushUrgentJobsInternal(); }
+        finally { processing = false; }
+    }
+    void FlushUrgentJobsInternal()
+    {
+        bool known;
+        float distance = GetPlayerDistance(out known);
+        while (pendingJobs.Count > 0)
+        {
+            SpawnJob job = pendingJobs.Peek();
+            // Si no sabemos dónde está el jugador, mejor crear todo (comportamiento original).
+            if (known && job.areaStartZ - distance >= forceSpawnDistance)
+                break;
+            ProcessJob(job, -1);
+        }
+    }
+    private void Update()
+    {
+        if (pendingJobs.Count == 0 || processing)
+            return;
 
-            // if (!canBeDisplayed(go)) 
-            //	    continue;
+        FlushUrgentJobs();
 
+        processing = true;
+        try
+        {
+            spawnStopwatch.Restart();
+            double budget = spawnBudgetMs;
+            while (pendingJobs.Count > 0)
+            {
+                ProcessJob(pendingJobs.Peek(), budget);
+                if (spawnStopwatch.Elapsed.TotalMilliseconds >= budget)
+                    break;
+            }
+        }
+        finally { processing = false; }
+    }
+    // Procesa objetos del job en orden. budgetMs < 0 = sin límite (lo termina entero).
+    void ProcessJob(SpawnJob job, double budgetMs)
+    {
+        List<AreaSceneObjectData> list = job.areaData.data;
+        while (job.index < list.Count)
+        {
+            AreaSceneObjectData go = list[job.index];
+            job.index++;
+            AddSingleSO(go, job.areaData, job.z_length);
+            if (budgetMs >= 0 && spawnStopwatch.Elapsed.TotalMilliseconds >= budgetMs)
+                break;
+        }
+        if (job.index >= list.Count && pendingJobs.Count > 0 && pendingJobs.Peek() == job)
+            pendingJobs.Dequeue();
+    }
+    void AddSingleSO(AreaSceneObjectData go, AreaData areaData, float z_length)
+    {
+        {
             SceneObject sceneObject = null;
             Vector3 pos = go.pos;
             Vector3 rot = go.rot;
