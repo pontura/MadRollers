@@ -10,6 +10,8 @@ public class MobileMenuScreen : MonoBehaviour
     public Text controlsTypeField;
     public Text pixelateField;
     public Text langField;
+    [Tooltip("Opcional: texto del botón de TV retro")]
+    public Text crtField;
 
     void Start()
     {
@@ -49,6 +51,17 @@ public class MobileMenuScreen : MonoBehaviour
         langField.text = TextsManager.Instance.lang.ToUpper();
         controlsTypeField.text = Data.Instance.controlsType.ToString();
         soundsToggle.text = "Music " + !(MusicManager.Instance.mute);
+        SetCRTField();
+    }
+    public void ToggleCRT()
+    {
+        Data.Instance.ToggleCRT();
+        SetCRTField();
+    }
+    void SetCRTField()
+    {
+        if (crtField != null)
+            crtField.text = Data.Instance.useCRT ? "RETRO TV ON" : "RETRO TV OFF";
     }
     public void SwitchPixels()
     {

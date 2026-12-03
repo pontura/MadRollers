@@ -56,7 +56,37 @@ Shader "AlpacaSound/RetroPixelPro"
     float _CRTMask;             // intensidad de la máscara de fósforo RGB
     float _CRTVignette;         // oscurecimiento de bordes
     float _CRTAberration;       // desfase de color en los bordes, en píxeles
-    float _CRTBrightness;       // compensa el brillo que se pierde con scanlines y máscara
+    float _CRTBrightness;       // compensa el brillo (incluye el parpadeo, calculado en C#)
+    float _CRTNoise;            // intensidad de la estática
+    float _CRTNoiseSeed;        // cambia cada frame para animar la estática
+    float _CRTBand;             // intensidad de la franja de interferencia (VHS)
+    float _CRTBandPos;          // posición vertical de la franja (0..1), animada desde C#
+    float _CRTBandWidth;        // alto de la franja
+    float _CRTBandDistort;      // desplazamiento horizontal dentro de la franja, en píxeles
+
+    // Hash sin sin(): estable en GPUs móviles (Dave Hoskins, "hash without sine").
+    float Hash12(float2 p)
+    {
+        float3 p3 = frac(float3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return frac((p3.x + p3.y) * p3.z);
+    }
+
+    // 1 dentro de la franja de interferencia, 0 fuera (con bordes suaves y vuelta continua).
+    float CRTBandMask(float2 uv)
+    {
+        float d = abs(frac(uv.y - _CRTBandPos + 0.5) - 0.5);
+        return (1.0 - smoothstep(0.0, _CRTBandWidth, d)) * step(0.0001, _CRTBand);
+    }
+
+    // Dentro de la franja, cada línea se corre un poco a los costados, como un VHS gastado.
+    float2 CRTBandShift(float2 uv, float band)
+    {
+        float scanRow = floor(uv.y * _CRTOutputSize.y * 0.5);
+        float jitter = Hash12(float2(scanRow, _CRTNoiseSeed)) - 0.5;
+        uv.x += band * jitter * 2.0 * _CRTBandDistort * _CRTOutputSize.z;
+        return uv;
+    }
 
     // Paleta + dither original de Retro Pixel Pro (mismo código que antes).
     fixed4 ApplyPalette(fixed4 inputColor, float2 screenPos)
@@ -129,8 +159,11 @@ Shader "AlpacaSound/RetroPixelPro"
     }
 
     // Scanlines, máscara de fósforo, viñeta y bordes redondeados.
-    fixed3 CRTPost(fixed3 col, float2 crtUV, float2 pixelPos)
+    fixed3 CRTPost(fixed3 col, float2 crtUV, float2 pixelPos, float band)
     {
+        // franja VHS: un poco más clara
+        col *= 1.0 + band * _CRTBand * 0.3;
+
         // scanlines (siguen la curvatura)
         float scan = 0.5 + 0.5 * cos(crtUV.y * _CRTScanlineCount * 6.2831853);
         col *= lerp(1.0, scan, _CRTScanlines);
@@ -148,8 +181,12 @@ Shader "AlpacaSound/RetroPixelPro"
         // bordes redondeados: negro fuera del tubo
         float2 edge = smoothstep(0.0, 0.008, crtUV) * smoothstep(0.0, 0.008, 1.0 - crtUV);
 
+        // estática animada (más fuerte dentro de la franja VHS)
+        float noise = Hash12(pixelPos + _CRTNoiseSeed) - 0.5;
+        col += noise * _CRTNoise * (1.0 + band * _CRTBand * 2.0);
+
         col *= vig * edge.x * edge.y * _CRTBrightness;
-        return col;
+        return saturate(col);
     }
 
     fixed4 frag_palette (v2f i) : SV_Target
@@ -160,16 +197,18 @@ Shader "AlpacaSound/RetroPixelPro"
     fixed4 frag_crt (v2f i) : SV_Target
     {
         float2 uv = CRTWarp(i.uv);
-        fixed4 c = SampleCRT(uv);
-        c.rgb = CRTPost(c.rgb, uv, i.vertex.xy);
+        float band = CRTBandMask(uv);
+        fixed4 c = SampleCRT(CRTBandShift(uv, band));
+        c.rgb = CRTPost(c.rgb, uv, i.vertex.xy, band);
         return c;
     }
 
     fixed4 frag_palette_crt (v2f i) : SV_Target
     {
         float2 uv = CRTWarp(i.uv);
-        fixed4 c = ApplyPalette(SampleCRT(uv), i.vertex.xy);
-        c.rgb = CRTPost(c.rgb, uv, i.vertex.xy);
+        float band = CRTBandMask(uv);
+        fixed4 c = ApplyPalette(SampleCRT(CRTBandShift(uv, band)), i.vertex.xy);
+        c.rgb = CRTPost(c.rgb, uv, i.vertex.xy, band);
         return c;
     }
     ENDCG

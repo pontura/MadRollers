@@ -13,6 +13,9 @@ public class IngameSettings : MonoBehaviour
     public TMPro.TMP_Text soundsField;
     public TMPro.TMP_Text fieldExit;
     public TMPro.TMP_Text fieldBuy;
+    [Header("TV retro (opcional: conectar en el editor)")]
+    public TMPro.TMP_Text crtField;
+    public GameObject[] crtIcons; // [0] = encendido, [1] = apagado (igual que musicIcons)
     bool audioOn = true;
     bool soundsOn = true;
 
@@ -29,7 +32,25 @@ public class IngameSettings : MonoBehaviour
         panel.SetActive(true);
         SetAudio();
         SetSounds();
+        SetCRT();
         Events.OnGamePaused(true);
+    }
+    // Se aplica en el momento: con la pausa abierta ya se ve el cambio detrás del panel.
+    public void ToggleCRT()
+    {
+        Data.Instance.ToggleCRT();
+        SetCRT();
+    }
+    void SetCRT()
+    {
+        bool on = Data.Instance.useCRT;
+        if (crtIcons != null && crtIcons.Length >= 2)
+        {
+            crtIcons[0].SetActive(on);
+            crtIcons[1].SetActive(!on);
+        }
+        if (crtField != null)
+            crtField.text = on ? "RETRO TV ON" : "RETRO TV OFF";
     }
     public void Exit()
     {

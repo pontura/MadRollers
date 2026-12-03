@@ -126,6 +126,9 @@ public class Data : MonoBehaviour {
         Screen.fullScreen = true;
 #endif
 
+        // Preferencia del jugador para el efecto de TV retro (por defecto, el valor del prefab).
+        useCRT = PlayerPrefs.GetInt("useCRT", useCRT ? 1 : 0) == 1;
+
         string _controlsType = PlayerPrefs.GetString("controlsType");
         if (_controlsType == "GYROSCOPE")
             controlsType = ControlsType.GYROSCOPE;
@@ -223,6 +226,17 @@ public class Data : MonoBehaviour {
 		Events.ForceFrameRate (1);
 		GetComponent<Fade>().LoadSceneNotFading (levelName);
 	}
+    // Prende/apaga el efecto de TV retro, lo guarda y lo aplica en el momento a la cámara del juego.
+    public void SetCRT(bool on)
+    {
+        useCRT = on;
+        PlayerPrefs.SetInt("useCRT", on ? 1 : 0);
+        Events.OnCRTChanged(on);
+    }
+    public void ToggleCRT()
+    {
+        SetCRT(!useCRT);
+    }
 	public void RefreshCredits()
 	{
 		credits = totalCredits;

@@ -62,6 +62,7 @@ public class GameCamera : MonoBehaviour
         //    Events.OnCameraZoomTo += OnCameraZoomTo;
         //}
         Events.OnGameOver += OnGameOver;
+        Events.OnCRTChanged += OnCRTChanged;
         pixelSize = 10;
 
       //  vignette = GetComponentInChildren<FinalVignetteCommandBuffer>();
@@ -99,6 +100,12 @@ public class GameCamera : MonoBehaviour
         Events.OnGameOver -= OnGameOver;
         Events.OnMissionComplete -= OnMissionComplete;
         Events.OnStartGameScene -= OnStartGameScene;
+        Events.OnCRTChanged -= OnCRTChanged;
+    }
+    void OnCRTChanged(bool on)
+    {
+        if (retroPixelPro != null)
+            retroPixelPro.crt = on;
     }
     void OnStartGameScene()
     {

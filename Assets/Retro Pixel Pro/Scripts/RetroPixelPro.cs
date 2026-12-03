@@ -66,6 +66,18 @@ namespace AlpacaSound.RetroPixelPro
         [Range(0f, 4f)] public float crtAberration = 0.8f;
         [Tooltip("Compensa el brillo que se pierde con scanlines y máscara")]
         [Range(1f, 2f)] public float crtBrightness = 1.2f;
+        [Tooltip("Parpadeo leve de brillo, como un tubo viejo")]
+        [Range(0f, 0.2f)] public float crtFlicker = 0.03f;
+        [Tooltip("Estática animada")]
+        [Range(0f, 0.3f)] public float crtNoise = 0.04f;
+        [Tooltip("Intensidad de la franja de interferencia que baja por la pantalla (VHS). 0 = sin franja")]
+        [Range(0f, 1f)] public float crtBand = 0.3f;
+        [Tooltip("Velocidad de la franja, en pantallas por segundo")]
+        [Range(0.01f, 0.5f)] public float crtBandSpeed = 0.08f;
+        [Tooltip("Alto de la franja (fracción de la pantalla)")]
+        [Range(0.01f, 0.3f)] public float crtBandWidth = 0.06f;
+        [Tooltip("Cuánto se corren a los costados las líneas dentro de la franja, en píxeles")]
+        [Range(0f, 20f)] public float crtBandDistort = 3f;
 
         const int PASS_PALETTE = 0;
         const int PASS_CRT = 1;
@@ -79,6 +91,12 @@ namespace AlpacaSound.RetroPixelPro
         static readonly int ID_CRTVignette = Shader.PropertyToID("_CRTVignette");
         static readonly int ID_CRTAberration = Shader.PropertyToID("_CRTAberration");
         static readonly int ID_CRTBrightness = Shader.PropertyToID("_CRTBrightness");
+        static readonly int ID_CRTNoise = Shader.PropertyToID("_CRTNoise");
+        static readonly int ID_CRTNoiseSeed = Shader.PropertyToID("_CRTNoiseSeed");
+        static readonly int ID_CRTBand = Shader.PropertyToID("_CRTBand");
+        static readonly int ID_CRTBandPos = Shader.PropertyToID("_CRTBandPos");
+        static readonly int ID_CRTBandWidth = Shader.PropertyToID("_CRTBandWidth");
+        static readonly int ID_CRTBandDistort = Shader.PropertyToID("_CRTBandDistort");
 
         Texture3D colormapTexture;
 
@@ -250,7 +268,23 @@ namespace AlpacaSound.RetroPixelPro
             m.SetFloat(ID_CRTMask, crtMask);
             m.SetFloat(ID_CRTVignette, crtVignette);
             m.SetFloat(ID_CRTAberration, crtAberration);
-            m.SetFloat(ID_CRTBrightness, crtBrightness);
+
+            // Tiempo sin escalar: el "televisor" sigue vivo durante la cámara lenta y la pausa.
+            float t = Time.unscaledTime;
+
+            // Parpadeo: ruido suave (no aleatorio puro) para que no moleste.
+            float flicker = 1f - crtFlicker * Mathf.PerlinNoise(t * 12f, 0.37f);
+            m.SetFloat(ID_CRTBrightness, crtBrightness * flicker);
+
+            // Semilla de la estática: cambia cada frame sin tocar UnityEngine.Random (que usa el gameplay).
+            m.SetFloat(ID_CRTNoiseSeed, (Time.frameCount % 997) * 1.37f);
+            m.SetFloat(ID_CRTNoise, crtNoise);
+
+            // Franja VHS: baja por la pantalla (uv.y va de 1 arriba a 0 abajo).
+            m.SetFloat(ID_CRTBand, crtBand);
+            m.SetFloat(ID_CRTBandPos, 1f - Mathf.Repeat(t * crtBandSpeed, 1f));
+            m.SetFloat(ID_CRTBandWidth, Mathf.Max(0.001f, crtBandWidth));
+            m.SetFloat(ID_CRTBandDistort, crtBandDistort);
         }
 
 

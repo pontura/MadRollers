@@ -64,6 +64,7 @@ public static class Events
     public static System.Action OnOpenMainMenu = delegate { };
     public static System.Action OnCloseMainmenu = delegate { };
     public static System.Action OnResetLevel = delegate { };
+    public static System.Action<bool> OnCRTChanged = delegate { };
     public static System.Action StartMultiplayerRace = delegate { };
     public static System.Action<float> ChangeCurvedWorldX = delegate { };
     public static System.Action SetVictoryArea = delegate { };
